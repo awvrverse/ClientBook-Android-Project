@@ -1,0 +1,25 @@
+{
+  "app": "ClientBook",
+  "version": 1,
+  "exportedAt": "2025-01-15T10:30:00Z",
+  "clients": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "nama": "Budi Santoso",
+      "kontak": "081234567890",
+      "jenisUsaha": "Sembako",
+      "nomorLapak": ["A-12", "B-04"],
+      "createdAt": "2025-01-10T08:00:00Z",
+      "updatedAt": "2025-01-14T09:15:00Z"
+    },
+    {
+      "id": "661f9511-f3ac-52e5-b827-557766551111",
+      "nama": "Siti Aminah",
+      "kontak": "085712345678",
+      "jenisUsaha": "Sayur & Buah",
+      "nomorLapak": ["Los 3"],
+      "createdAt": "2025-01-11T07:30:00Z",
+      "updatedAt": "2025-01-11T07:30:00Z"
+    }
+  ]
+}
