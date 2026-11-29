@@ -7,6 +7,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material3.*
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.clientbook.data.BusinessCategories
 import com.example.clientbook.data.model.Client
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,7 +40,9 @@ fun ClientEditScreen(
     var namaError by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    val presetJenisUsaha = listOf("Sembako", "Sayur & Buah", "Daging & Ikan", "Pakaian", "Kuliner", "Lainnya")
+    val presetJenisUsaha = BusinessCategories.ALL
+    // Mode manual: true kalau user memilih "Tulis Manual" atau data lama bukan kategori bawaan
+    var manualMode by remember { mutableStateOf(BusinessCategories.isCustom(existingClient?.jenisUsaha)) }
     var dropdownExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -111,14 +115,39 @@ fun ClientEditScreen(
             ) {
                 OutlinedTextField(
                     value = jenisUsaha,
-                    onValueChange = { jenisUsaha = it },
-                    label = { Text("Jenis Usaha (Opsional)") },
-                    placeholder = { Text("Ketik atau pilih jenis usaha") },
-                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded) },
+                    onValueChange = { if (manualMode) jenisUsaha = it },
+                    readOnly = !manualMode,
+                    label = {
+                        Text(if (manualMode) "Jenis Usaha (tulis manual)" else "Jenis Usaha (Opsional)")
+                    },
+                    placeholder = {
+                        Text(
+                            if (manualMode) "Contoh: Mainan Anak"
+                            else "Pilih jenis usaha"
+                        )
+                    },
+                    trailingIcon = {
+                        if (manualMode) {
+                            IconButton(onClick = {
+                                jenisUsaha = ""
+                                manualMode = false
+                            }) {
+                                Icon(
+                                    Icons.Default.Clear,
+                                    contentDescription = "Kembali ke daftar kategori"
+                                )
+                            }
+                        } else {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
+                        }
+                    },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     modifier = Modifier
-                        .menuAnchor()
+                        .menuAnchor(
+                            if (manualMode) MenuAnchorType.PrimaryEditable
+                            else MenuAnchorType.PrimaryNotEditable
+                        )
                         .fillMaxWidth()
                 )
                 ExposedDropdownMenu(
@@ -130,10 +159,30 @@ fun ClientEditScreen(
                             text = { Text(option) },
                             onClick = {
                                 jenisUsaha = option
+                                manualMode = false
                                 dropdownExpanded = false
                             }
                         )
                     }
+                    HorizontalDivider()
+                    DropdownMenuItem(
+                        text = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Default.Clear,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(BusinessCategories.MANUAL_LABEL)
+                            }
+                        },
+                        onClick = {
+                            jenisUsaha = ""
+                            manualMode = true
+                            dropdownExpanded = false
+                        }
+                    )
                 }
             }
 
