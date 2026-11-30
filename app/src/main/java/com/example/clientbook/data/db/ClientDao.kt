@@ -31,6 +31,15 @@ interface ClientDao {
     @Query("DELETE FROM clients WHERE id = :id")
     suspend fun deleteClientById(id: String)
 
+    /** Semua nomor lapak + nama pemiliknya, untuk cek duplikat antar client. */
+    @Query(
+        """
+        SELECT l.nomor AS nomor, c.nama AS namaClient, c.id AS clientId
+        FROM lapak l INNER JOIN clients c ON c.id = l.clientId
+        """
+    )
+    suspend fun getAllLapakOwners(): List<LapakOwner>
+
     @Query("DELETE FROM clients")
     suspend fun deleteAllClients()
 

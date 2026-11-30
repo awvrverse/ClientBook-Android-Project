@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.RemoveCircleOutline
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,6 +19,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.clientbook.data.BusinessCategories
+import com.example.clientbook.data.LapakNumber
+import com.example.clientbook.data.db.LapakOwner
 import com.example.clientbook.data.model.Client
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -26,7 +29,10 @@ fun ClientEditScreen(
     existingClient: Client?,
     onBack: () -> Unit,
     onSave: (id: String?, nama: String, kontak: String?, jenisUsaha: String?, nomorLapak: List<String>) -> Unit,
-    onDelete: ((Client) -> Unit)? = null
+    onDelete: ((Client) -> Unit)? = null,
+    /** Cek nomor lapak yang sudah dipakai client lain (client yang sedang diedit otomatis dikecualikan). */
+    checkLapakConflicts: suspend (nomorLapak: List<String>, excludeClientId: String?) -> List<LapakOwner> =
+        { _, _ -> emptyList() }
 ) {
     var nama by remember { mutableStateOf(existingClient?.nama ?: "") }
     var kontak by remember { mutableStateOf(existingClient?.kontak ?: "") }
@@ -44,6 +50,33 @@ fun ClientEditScreen(
     // Mode manual: true kalau user memilih "Tulis Manual" atau data lama bukan kategori bawaan
     var manualMode by remember { mutableStateOf(BusinessCategories.isCustom(existingClient?.jenisUsaha)) }
     var dropdownExpanded by remember { mutableStateOf(false) }
+    // index lapak -> pesan bentrok (dobel di form ini / sudah dipakai client lain)
+    val lapakConflicts = remember { mutableStateMapOf<Int, String>() }
+    var showConflictDialog by remember { mutableStateOf(false) }
+
+    // Validasi otomatis setiap kali daftar lapak berubah
+    LaunchedEffect(lapakList.toList(), existingClient?.id) {
+        val current = lapakList.toList()
+        val owners = runCatching { checkLapakConflicts(current, existingClient?.id) }
+            .getOrDefault(emptyList())
+        val terpakai = owners.associateBy { LapakNumber.normalize(it.nomor) }
+        val sudahTerlihat = mutableSetOf<String>()
+        val hasil = mutableMapOf<Int, String>()
+        current.forEachIndexed { index, raw ->
+            val kunci = LapakNumber.normalize(raw)
+            if (kunci.isNotEmpty()) {
+                if (!sudahTerlihat.add(kunci)) {
+                    hasil[index] = "Nomor lapak dobel di form ini"
+                } else {
+                    terpakai[kunci]?.let { owner ->
+                        hasil[index] = "Sudah dipakai: ${owner.namaClient}"
+                    }
+                }
+            }
+        }
+        lapakConflicts.clear()
+        lapakConflicts.putAll(hasil)
+    }
 
     Scaffold(
         topBar = {
@@ -218,6 +251,10 @@ fun ClientEditScreen(
                         onValueChange = { lapakList[index] = it },
                         label = { Text("Lapak #${index + 1}") },
                         placeholder = { Text("Misal: A-12, Los 3") },
+                        isError = lapakConflicts.containsKey(index),
+                        supportingText = if (lapakConflicts.containsKey(index)) {
+                            { Text("⚠ ${lapakConflicts.getValue(index)}") }
+                        } else null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                         modifier = Modifier.weight(1f)
@@ -243,6 +280,8 @@ fun ClientEditScreen(
                 onClick = {
                     if (nama.isBlank()) {
                         namaError = true
+                    } else if (lapakConflicts.isNotEmpty()) {
+                        showConflictDialog = true
                     } else {
                         onSave(
                             existingClient?.id,
@@ -262,6 +301,30 @@ fun ClientEditScreen(
         }
     }
 
+    if (showConflictDialog) {
+        AlertDialog(
+            onDismissRequest = { showConflictDialog = false },
+            icon = { Icon(Icons.Default.Warning, contentDescription = null) },
+            title = { Text("Nomor Lapak Bentrok") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Data belum disimpan. Perbaiki nomor lapak berikut:")
+                    lapakConflicts.toSortedMap().forEach { (index, pesan) ->
+                        Text(
+                            text = "- Lapak #${index + 1} (${lapakList.getOrNull(index).orEmpty()}): $pesan",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = { showConflictDialog = false }) {
+                    Text("Mengerti")
+                }
+            }
+        )
+    }
     if (showDeleteConfirm && existingClient != null && onDelete != null) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },

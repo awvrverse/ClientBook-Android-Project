@@ -7,7 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.clientbook.data.backup.JsonExporter
 import com.example.clientbook.data.backup.JsonImporter
 import com.example.clientbook.data.backup.ZipHelper
+import com.example.clientbook.data.LapakNumber
 import com.example.clientbook.data.db.AppDatabase
+import com.example.clientbook.data.db.LapakOwner
 import com.example.clientbook.data.model.Client
 import com.example.clientbook.data.repo.ClientRepository
 import kotlinx.coroutines.flow.*
@@ -85,8 +87,34 @@ class ClientListViewModel(application: Application) : AndroidViewModel(applicati
         nomorLapak: List<String>
     ) {
         viewModelScope.launch {
+            val bentrok = findLapakConflicts(nomorLapak, id)
+            if (bentrok.isNotEmpty()) {
+                _snackbarEvents.emit(
+                    SnackbarEvent("Nomor lapak ${bentrok.first().nomor} sudah dipakai client lain.")
+                )
+                return@launch
+            }
             repository.saveClient(id, nama, kontak, jenisUsaha, nomorLapak)
             _snackbarEvents.emit(SnackbarEvent("Data client \"$nama\" berhasil disimpan."))
+        }
+    }
+
+    /**
+     * Cek nomor lapak yang sudah dipakai client LAIN.
+     * [excludeClientId] = id client yang sedang diedit (supaya tidak dianggap bentrok dengan dirinya sendiri).
+     * Perbandingan memakai [LapakNumber.normalize] (uppercase + spasi dirapikan).
+     */
+    suspend fun findLapakConflicts(
+        nomorLapak: List<String>,
+        excludeClientId: String? = null
+    ): List<LapakOwner> {
+        val kandidat = nomorLapak
+            .map { LapakNumber.normalize(it) }
+            .filter { it.isNotEmpty() }
+            .toSet()
+        if (kandidat.isEmpty()) return emptyList()
+        return repository.getAllLapakOwners().filter { owner ->
+            owner.clientId != excludeClientId && LapakNumber.normalize(owner.nomor) in kandidat
         }
     }
 

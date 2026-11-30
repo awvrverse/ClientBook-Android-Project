@@ -52,6 +52,9 @@ fun ClientBookApp(
                 viewModel.deleteClient(client)
                 isEditing = false
                 selectedClient = null
+            },
+            checkLapakConflicts = { nomorLapak, excludeClientId ->
+                viewModel.findLapakConflicts(nomorLapak, excludeClientId)
             }
         )
     } else {

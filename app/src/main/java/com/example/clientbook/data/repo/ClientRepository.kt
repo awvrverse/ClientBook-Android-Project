@@ -2,6 +2,7 @@ package com.example.clientbook.data.repo
 
 import com.example.clientbook.data.db.ClientDao
 import com.example.clientbook.data.db.ClientEntity
+import com.example.clientbook.data.db.LapakOwner
 import com.example.clientbook.data.model.Client
 import com.example.clientbook.data.model.toDomain
 import kotlinx.coroutines.flow.Flow
@@ -16,6 +17,9 @@ class ClientRepository(private val dao: ClientDao) {
 
     suspend fun getAllSnapshot(): List<Client> =
         dao.getAllSnapshot().map { it.toDomain() }
+
+    /** Semua nomor lapak beserta nama client pemiliknya (untuk validasi duplikat). */
+    suspend fun getAllLapakOwners(): List<LapakOwner> = dao.getAllLapakOwners()
 
     suspend fun saveClient(
         id: String?,
